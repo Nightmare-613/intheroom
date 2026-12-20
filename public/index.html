@@ -1219,7 +1219,9 @@ function furnishYexi(parts) {
     return item;
   }
   function ball(parent, color, roughness, deform) {
-    const geo = new THREE.SphereGeometry(1,64,40);
+    const geo = deform
+      ? new THREE.SphereGeometry(1,240,40).rotateX(Math.PI/2)
+      : new THREE.SphereGeometry(1,64,40);
     const pos = geo.attributes.position;
     if (deform) {
       for (let i=0;i<pos.count;i++) {
@@ -1246,7 +1248,15 @@ function furnishYexi(parts) {
     const cloud = mount(part,center,radius);
     ball(cloud,0xe6eaff,.62,v=>{
       const t = Math.atan2(v.y,v.x);
-      const a = 1+.086*Math.cos(6*t+1.25)*Math.pow(Math.hypot(v.x,v.y),4);
+      // Radial intersection with the nearest of six overlapping circles.
+      // Round the join over a narrow angular band, leaving the crowns circular.
+      const sector = Math.PI/3;
+      const delta = Math.abs(t+.235-Math.round((t+.235)/sector)*sector);
+      const gap = sector/2-delta, blend = .085;
+      const angle = gap < blend ? delta-(blend-gap)**2/(2*blend) : delta;
+      const offset = .55, petal = .51;
+      const edge = offset*Math.cos(angle)+Math.sqrt(petal**2-(offset*Math.sin(angle))**2);
+      const a = 1+(edge-1)*Math.hypot(v.x,v.y)**4;
       v.set(v.x*a,v.y*a,v.z*.69);
     });
     const eyes = [-1,1].map(sign=>{
