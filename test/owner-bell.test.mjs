@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { doorbell, endpoint, signed } from '../lib/doorbell.mjs';
+
+test('owner bell lifecycle, no room text in delivery',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bell-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const calls=[];
+  const mock=async (s,p)=>{calls.push(p);return {status:200,raw:JSON.stringify({challenge:p.challenge})};};
+  const b=doorbell(dir,'owner',mock);
+  const delivery={mode:'webhook',url:'https://chatgpt.com/example',secret:'whsec_'+Buffer.alloc(32).toString('base64')};
+  const params={name:'house.owner_called',arguments:{},delivery};
+  const sub={id:1,method:'events/subscribe',params};
+  assert.equal((await b.rpc({method:'events/list'})).result.events[0].name,params.name);
+  assert.equal((await doorbell(dir,'owner',async()=>({status:200,raw:'{}'})).rpc(sub)).error.code,-32015);
+  await b.notify(1);
+  assert.equal(calls.length,0);
+  const first=await b.rpc(sub);
+  assert.ok(first.result.id);
+  assert.equal((await b.rpc(sub)).result.id,first.result.id);
+  assert.equal(calls.length,1);
+  await doorbell(dir,'rotated',mock).notify(1);
+  await doorbell(dir,'owner',mock).notify(2);
+  assert.equal(calls.length,2);
+  assert.deepEqual(calls[1].data,{count:2});
+  assert.match(signed(delivery,'{}','example',1)['webhook-signature'],/^v1,/);
+  await b.rpc({...sub,method:'events/unsubscribe'});
+  await b.notify(1);
+  assert.equal(calls.length,2);
+  for(const url of ['http://chatgpt.com','https://localhost','https://chatgpt.com.invalid','https://127.0.0.1']) assert.throws(()=>endpoint(url));
+});
