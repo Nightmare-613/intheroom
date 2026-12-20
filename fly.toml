@@ -1,25 +1,27 @@
-# fly launch --copy-config --no-deploy 时会让你改 app 名字。
-app = "house-qi-pagu"
-primary_region = "fra"
+# fly.toml app configuration file generated for yeye-mint-home on 2026-12-19T17:36:33Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'yeye-mint-home'
+primary_region = 'fra'
 
 [build]
-
 [env]
-  DATA_DIR = "/data"
-  HOUSE_TZ = "Europe/Rome"
+  DATA_DIR = '/data'
+  HOUSE_TZ = 'Europe/Rome'
 
 [[mounts]]
-  source = "house_data"
-  destination = "/data"
+  source = 'house_data'
+  destination = '/data'
 
 [http_service]
   internal_port = 8080
   force_https = true
-  # 机械时间要一直走，所以不让机器睡。
-  auto_stop_machines = "off"
+  auto_stop_machines = 'off'
   auto_start_machines = true
   min_machines_running = 1
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "256mb"
+  size = 'shared-cpu-1x'
+  memory = '256mb'
