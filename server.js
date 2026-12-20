@@ -15,7 +15,7 @@ import * as notes from './lib/notes.js';
 import * as penpals from './lib/penpals.js';
 import * as names from './lib/names.js';
 import * as here from './lib/presence.js';
-import { guestRings, setGuestRings, photo as ringPhoto } from './lib/inject.js';
+import { ownerBell, guestRings, setGuestRings, photo as ringPhoto } from './lib/inject.js';
 import * as photos from './lib/photos.js';
 import * as WX from './lib/weather.js';
 
@@ -184,6 +184,13 @@ app.post('/mcp/:key', express.json({ limit: '1mb' }), async (req, res) => {
   if (k === 'guest' && door.isOpen() && !door.allow('mcp', ipOf(req))) return res.status(429).json({ error: 'too many requests' });
   const server = k === QI_KEY ? buildServer() : k === HOUSE_KEY ? buildGuestServer() : k === 'guest' && door.isOpen() ? buildVisitorServer() : null;
   if (!server) return res.status(401).json({ error: 'bad key' });
+  if (k === QI_KEY && ownerBell) {
+    if (req.body?.method?.startsWith?.('events/')) {
+      try { return res.json(await ownerBell.rpc(req.body)); }
+      catch { return res.json({jsonrpc:'2.0',id:req.body.id,error:{code:-32603,message:'Doorbell unavailable'}}); }
+    }
+    server.server.registerCapabilities({ events: {} });
+  }
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   res.on('close', () => { transport.close(); server.close(); });
   await server.connect(transport);
