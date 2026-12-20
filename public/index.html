@@ -1179,6 +1179,7 @@ renderer.setAnimationLoop(now => {
   fadeFlash(now);
   tickOutside(room, now);
   frame();
+  animateYexi?.(now,camera);
   composer.render();
 });
 
@@ -1202,9 +1203,116 @@ function drawPlanSheet() {
 }
 const drawPlan = () => `${head('Pagu 的平面图 · 用螃蟹步量的')}${planSvg()}`;
 
+// 夜栖: preserve the original part names for picking and visibility.
+function furnishYexi(parts) {
+  const animations = [];
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const V = THREE.Vector3;
+  function mount(part, center, size) {
+    const anchor = new THREE.Group();
+    anchor.matrixAutoUpdate = false;
+    anchor.matrix.copy(part.matrixWorld).invert().multiply(new THREE.Matrix4().makeTranslation(...center.toArray()));
+    part.add(anchor);
+    const item = new THREE.Group();
+    item.scale.setScalar(size);
+    anchor.add(item);
+    return item;
+  }
+  function ball(parent, color, roughness, deform) {
+    const geo = new THREE.SphereGeometry(1,64,40);
+    const pos = geo.attributes.position;
+    if (deform) {
+      for (let i=0;i<pos.count;i++) {
+        const v = new V().fromBufferAttribute(pos,i);
+        deform(v);
+        pos.setXYZ(i,v.x,v.y,v.z);
+      }
+      geo.computeVertexNormals();
+    }
+    const mat = new THREE.MeshStandardMaterial({color,roughness,emissive:color,emissiveIntensity:.33});
+    const m = new THREE.Mesh(geo,mat);
+    m.castShadow = m.receiveShadow = true;
+    Object.assign(m.userData,{opacity:1,transparent:false,depthWrite:true});
+    parent.add(m);
+    return m;
+  }
+  for (const part of [parts.PAGU,parts.PAGU_1]) {
+    if (!part) continue;
+    const box = new THREE.Box3().setFromObject(part,true);
+    if (box.isEmpty()) continue;
+    const center = box.getCenter(new V()), size = box.getSize(new V());
+    const radius = Math.max(size.x,size.y,size.z)*.54;
+    center.y = box.min.y+radius*1.14;
+    const cloud = mount(part,center,radius);
+    ball(cloud,0xe6eaff,.62,v=>{
+      const t = Math.atan2(v.y,v.x);
+      const a = 1+.086*Math.cos(6*t+1.25)*Math.pow(Math.hypot(v.x,v.y),4);
+      v.set(v.x*a,v.y*a,v.z*.69);
+    });
+    const eyes = [-1,1].map(sign=>{
+      const eye = ball(cloud,0x100f14,.21);
+      eye.position.set(sign*.21,.18,.66);
+      eye.scale.set(.103,.158,.069);
+      return eye;
+    });
+    const hideOriginal = node=>{
+      if(node===cloud) return;
+      if(node.isMesh) node.layers.disableAll();
+      node.children.forEach(hideOriginal);
+    };
+    hideOriginal(part);
+    animations.push((t,cam)=>{
+      cloud.quaternion.copy(cam.quaternion);
+      cloud.rotateZ(.045*Math.sin(t*1.6));
+      cloud.position.y = radius*.085*Math.sin(t*2.15);
+      const blink = Math.max(0,1-Math.abs(t%5.7-4.3)/.115);
+      for (const e of eyes) e.scale.y=.158*(1-.92*blink);
+    });
+  }
+  if (parts.Sofa) {
+    const box = new THREE.Box3().setFromObject(parts.Sofa,true);
+    const size = box.getSize(new V()), c = box.getCenter(new V());
+    const r = Math.min(size.x,size.z)*.227;
+    if (r>0) {
+      c.y = box.max.y+.19*r;
+      const pad = mount(parts.Sofa,c,r);
+      pad.rotation.set(-1.24,.12,-.27);
+      const shape = x=>Math.sign(x)*Math.pow(Math.abs(x),.54);
+      const cloth = ball(pad,0xffefd5,.94,v=>{
+        const x=shape(v.x), y=shape(v.y);
+        v.set(x*(1+.075*y*y),y*(1+.075*x*x),.39*v.z);
+      });
+      // Six interlocking rounded loops, stitched directly on the curved surface.
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=512;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,512,512);
+      ctx.translate(256,256);
+      ctx.lineJoin='round';
+      for(let j=0;j<6;j++){
+        ctx.rotate(Math.PI/3);
+        ctx.beginPath();
+        ctx.moveTo(0,-61);ctx.lineTo(91,-8);ctx.lineTo(91,75);
+        ctx.bezierCurveTo(186,42,166,-96,74,-104);
+        ctx.closePath();
+        ctx.strokeStyle='#fff';ctx.lineWidth=33;ctx.stroke();
+        ctx.strokeStyle='#222729';ctx.lineWidth=21;ctx.stroke();
+      }
+      const uv=cloth.geometry.attributes.uv, pos=cloth.geometry.attributes.position;
+      for(let j=0;j<pos.count;j++)uv.setXY(j,.5+pos.getX(j)*.46,.5+pos.getY(j)*.46);
+      const map=new THREE.CanvasTexture(canvas);
+      map.colorSpace=THREE.SRGBColorSpace;
+      cloth.material.map=cloth.material.emissiveMap=map;
+    }
+  }
+  return (now,cam)=>{for(const animate of animations)animate(reduced.matches?0:now/1000,cam);};
+}
+let animateYexi;
+
 async function initScene() {
   room = await loadRoom('models/room.glb', 'models/layout.json');
   scene.add(room.root, room.extras);
+  animateYexi = furnishYexi(room.parts);
   resize();
   place(poseOf(view));
   pan = panHome(view);
@@ -1497,7 +1605,7 @@ function hit(e) {
   return null;
 }
 
-function crab(e, text = '🦀') {
+function crab(e, text = '☁️') {
   const b = stage.getBoundingClientRect(), el = document.createElement('span');
   el.className = 'crab';
   el.textContent = text;
@@ -1509,7 +1617,7 @@ function crab(e, text = '🦀') {
 
 async function togglePagu(e) {
   const on = !state.guestRings;
-  crab(e, on ? '🦀 在线' : '🦀 不在线');
+  crab(e, on ? '☁️ 在线' : '☁️ 不在线');
   try { await api('bell/guests', { on }); await refresh(); } catch {}
 }
 
