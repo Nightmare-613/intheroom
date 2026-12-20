@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="only light">
 <meta name="darkreader-lock">
-<title>屋子</title>
+<title>夜栖 · Where the light remains.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&display=swap">
@@ -723,6 +723,23 @@
     #nc-strip { zoom: .82; border-color: currentColor; }
     #nc .nc-inner { zoom: .82; }
   }
+  /* 夜栖 · align with the room, including when a sidebar opens */
+  #yexi {
+    position: absolute; z-index: 2; pointer-events: none; user-select: none;
+    left: var(--left-now); right: var(--side-now);
+    top: calc(max(16px, env(safe-area-inset-top)) + 38px);
+    text-align: center; color: #fff1d9; text-shadow: 0 1px 5px #03050c, 0 0 12px #03050c;
+    font: 400 clamp(23px, 3.6vh, 32px)/1.25 "Noto Serif SC", "Songti SC", serif;
+  }
+  #yexi svg { width: .65em; height: .65em; margin: 0 .38em; vertical-align: .06em;
+    color: #ffbc72; filter: drop-shadow(0 0 5px #ff8920); }
+  #yexi em { display: block; margin-top: 5px; letter-spacing: .07em;
+    font: italic 14px/1.25 Georgia, "Times New Roman", serif; color: #f1e2cc; }
+  body.sheet-up #yexi, body.sheet-beside #yexi { display: none; }
+  @media (max-height: 550px) {
+    #yexi { top: max(12px, env(safe-area-inset-top)); font-size: 19px; }
+    #yexi em { display: none; }
+  }
 </style>
 <script type="importmap">
 { "imports": {
@@ -733,7 +750,8 @@
 </head>
 <body class="side-off">
 <div id="stage">
-  <div id="loading">屋子在开门……</div>
+  <div id="loading">夜栖在开门……</div>
+  <div id="yexi" hidden><span aria-label="夜栖">夜<svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M10 0Q11 9 20 10Q11 11 10 20Q9 11 0 10Q9 9 10 0"/></svg>栖</span><em lang="en">Where the light remains.</em></div>
   <img class="cutout" id="cut-live" alt="" hidden>
   <button class="pill arrow" id="prev" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4M10 6l-6 6 6 6"/></svg></button>
   <button class="pill" id="main" hidden></button>
@@ -1218,6 +1236,7 @@ function drawStage() {
   if (room) setZoomed(room, isZoom(view));
   // 歌单是屋里的音响放的：人在门外（外景）不放，出门就停（Qi 12/07）。
   if (view === 'intero' && playing) player?.pauseVideo();
+  $('#yexi').hidden = view !== 'intero' && view !== 'broken';
   $('#main').hidden = false;
   label($('#main'), view === 'intero' ? '进屋' : view === 'broken' ? '出门' : '返回');
   const ring = RING.includes(view);
